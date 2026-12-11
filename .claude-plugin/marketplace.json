@@ -1,0 +1,5 @@
+{
+  "name": "context-town",
+  "owner": { "name": "FreeFormFemi" },
+  "plugins": [{ "name": "context-town", "source": "./" }]
+}

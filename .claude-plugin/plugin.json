@@ -1,0 +1,6 @@
+{
+  "name": "context-town",
+  "version": "0.1.0",
+  "description": "The context window as a day in a small town: meadow, market, dusk, noir. Fills as the window fills.",
+  "types": "./types/index.d.ts"
+}
