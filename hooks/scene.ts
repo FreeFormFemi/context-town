@@ -636,6 +636,8 @@ function eventDay(p: number, now: number, ev: Ev): { css: string; svg: string } 
   return { css, svg: s }
 }
 
+const NIGHT_CSS = '.night{opacity:0}@media (prefers-color-scheme: dark){.night{opacity:.55}}'
+
 export function buildScene(p: number, now: number, ev: Ev): string {
   const m = meadow(p, now, 1 - fade(p, 18, 34))
   const showMeadow = p < 34
@@ -651,7 +653,7 @@ export function buildScene(p: number, now: number, ev: Ev): string {
   const vig = r1(0.1 + 0.6 * fade(p, 74, 98))
   let svg =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges">' +
-    `<style>${BASE_CSS}${showMeadow ? m.css : ''}${showMarket ? mk.css : ''}${showAlley ? al.css : ''}${evd.css}</style>` +
+    `<style>${BASE_CSS}${showMeadow ? m.css : ''}${showMarket ? mk.css : ''}${showAlley ? al.css : ''}${evd.css}${NIGHT_CSS}</style>` +
     `<defs><radialGradient id="gw"><stop offset="0" stop-color="#ffc860" stop-opacity=".5"/><stop offset="1" stop-color="#ffc860" stop-opacity="0"/></radialGradient><filter id="sat"><feColorMatrix type="saturate" values="${sat}"/></filter>` +
     `<radialGradient id="vg" cx=".5" cy=".5" r=".72"><stop offset=".45" stop-color="#000000" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity="1"/></radialGradient></defs>` +
     `<g filter="url(#sat)">${sky(p, now)}${showMeadow ? m.svg : ''}${showMarket ? mk.svg : ''}${showAlley ? al.svg : ''}${evd.svg}</g>`
@@ -662,6 +664,8 @@ export function buildScene(p: number, now: number, ev: Ev): string {
     svg += `<rect width="320" height="180" fill="#000000" class="grain" opacity=".05"/>`
     svg += rect(0, 0, 320, bars, '#000000') + rect(0, 180 - bars, 320, bars, '#000000')
   }
+  // Last, so it dims the whole picture when the app is in dark mode.
+  svg += `<rect width="320" height="180" fill="#0d0f14" class="night"/>`
   svg += '</svg>'
   return svg
 }
