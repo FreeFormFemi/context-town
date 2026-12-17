@@ -4,15 +4,16 @@ import type { ActiveEvent, Entry } from '../types'
 import {
   CAST,
   DAWN_LINE,
-  END,
   EVENTS,
   STAGE_LINES,
   STAGE_NAMES,
   STATUS_WORDS,
+  fullAt,
   isOnScreen,
   motiveOf,
   soundOf,
   stageIdx,
+  storyOf,
 } from './cast.js'
 import { buildLooks } from './look.js'
 import { buildScene } from './scene.js'
@@ -27,7 +28,9 @@ const EVENT = { plugin: 'context-town', key: 'event' } as const
 const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)]
 
 const LOOKS = buildLooks()
-const S = { lastP: -1, lastStage: -1, nextEventAt: 0, lastToolLine: 0, lastStatus: '' }
+const S = { lastP: -1, lastStage: -1, nextEventAt: 0, lastToolLine: 0, lastStatus: '', tokens: 0, window: 0, full: 0 }
+
+const seenKey = (window: number) => `compactedAt:${window}`
 
 async function say($: EngineInterface, who: string, text: string, t: number) {
   const { value = [] } = await $.state.get(LOG)
@@ -56,11 +59,25 @@ async function look($: EngineInterface, si: number) {
   }
 }
 
-// Context fill as a story percent: 100 is where the window is as good as full.
+// Measured once per window size: the breakdown is local, but no use every five seconds.
+async function measure($: EngineInterface, window: number) {
+  const { breakdown } = (await $.session.usage({ breakdown: 'summary' })).context
+  const reported = breakdown === undefined ? window : breakdown.autoCompactThreshold
+  const seen = await $.store.get(seenKey(window))
+  S.full = fullAt(window, reported, typeof seen === 'number' ? seen : undefined)
+  S.window = window
+}
+
+// Context fill as a story percent: 100 is where auto-compact fires.
 async function poll($: EngineInterface) {
   const usage = await $.session.usage()
-  const raw = usage.context.percent ?? 0
-  const p = Math.min(100, Math.round((raw / END) * 1000) / 10)
+  const { window, tokens = 0 } = usage.context
+
+  if (window !== S.window) {
+    await measure($, window)
+  }
+  S.tokens = tokens
+  const p = storyOf(tokens, S.full)
   const now = await $.clock.now()
   const si = stageIdx(p)
 
@@ -87,7 +104,7 @@ async function poll($: EngineInterface) {
     }
   }
 
-  const status = `${STATUS_WORDS[si]} ${Math.round(raw)}%`
+  const status = `${STATUS_WORDS[si]} ${Math.round(p)}%`
 
   if (status !== S.lastStatus) {
     S.lastStatus = status
@@ -164,6 +181,23 @@ export const register: Register = on => {
     }
 
     return next(e)
+  })
+
+  // Learn where the window really ends, so noir always lands just before it.
+  on('session.compact', { trigger: 'auto' }, async ($, e, next) => {
+    const before = S.tokens
+    const result = await next(e)
+
+    if (e.agentId === undefined && result.skip === undefined && S.window > 0) {
+      const at = result.tokensBefore ?? before
+
+      if (at > 0) {
+        await $.store.set(seenKey(S.window), at)
+        S.window = 0
+      }
+    }
+
+    return result
   })
 
   on('turn.complete', async ($, e, next) => {

@@ -1,7 +1,25 @@
 // The town's people, their motives and the small events that happen to them.
 // Stages: 0 meadow, 1 noon market, 2 long afternoon, 3 dusk, 4 noir.
 
-export const END = 90 // raw context percent at which the story reaches 100
+// Where auto-compact fires until the town has seen it happen. The engine can report
+// a later point than the one it compacts at (967k reported, about 367k in practice),
+// and then the story would never get past noon.
+export const USUAL_COMPACT = 367_000
+
+// The token count at which the story reaches 100: where the window really ends.
+// `reported` is the engine's own figure, undefined when auto-compact is off.
+// `seen` is where auto-compact last fired in a window this size.
+export function fullAt(window: number, reported: number | undefined, seen: number | undefined): number {
+  if (reported === undefined) {
+    return window
+  }
+
+  return Math.min(window, seen ?? Math.min(reported, USUAL_COMPACT))
+}
+
+export function storyOf(tokens: number, full: number): number {
+  return Math.min(100, Math.round((tokens / full) * 1000) / 10)
+}
 
 export const STAGE_NAMES = ['The meadow', 'Noon in the market', 'The long afternoon', 'Dusk', 'Noir']
 export const STATUS_WORDS = ['meadow', 'noon', 'afternoon', 'dusk', 'noir']
